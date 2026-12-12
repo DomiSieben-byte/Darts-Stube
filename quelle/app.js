@@ -5,7 +5,7 @@ const KEY = 'zum-doppel-v1';
 const BOT_AVG = [15, 22, 30, 37, 45, 52, 60, 68, 80, 95];
 
 let db = { players:[{ id:uid(), name:'Seven' }, { id:uid(), name:'Gast' }], matches:[], current:null,
-  settings:{ caller:true, lang:'de-DE', voice:'', askDoubles:true, inputMode:'sum', mic:'tap' }, setup:null };
+  settings:{ caller:true, lang:'de-DE', askDoubles:true, inputMode:'sum', mic:'tap' }, setup:null };
 try { const raw = localStorage.getItem(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch (e) {}
 db.settings.mic = db.settings.mic || 'tap';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
@@ -15,7 +15,7 @@ if (!setup.teams) setup.teams = [{ name:'', sel:[] }, { name:'', sel:[] }];
 let activeTeam = 0;
 let view = 'home', game = null, pad = { sum:'', m:1 }, modal = null, heard = '', notice = '', botTimer = null, statsPlayer = null, wake = null;
 
-const applySettings = () => { Voice.enabled = db.settings.caller; Voice.lang = db.settings.lang; Voice.voiceName = db.settings.voice; };
+const applySettings = () => { Voice.enabled = db.settings.caller; Voice.lang = db.settings.lang; };
 applySettings();
 
 /* ---------- Spielablauf ---------- */
@@ -36,34 +36,35 @@ function openGame(cfg, events = [], date = Date.now()) {
 }
 
 function push(ev) {
-  const s = game.state, before = thrower(s), nDarts = s.visit.darts.length;
+  const s = game.state;
   const calls = apply(s, ev);
   game.events.push(ev);
   if (s.over) modal = { type:'result' };
   pad = { sum:'', m:1 }; notice = '';
-  persist(); announce(calls, ev, before, nDarts);
+  persist(); announce(calls);
   render(); scheduleBot();
 }
 
-function announce(calls, ev, before) {
+function announce(calls) {
   const s = game.state;
   if (!calls.length) return;
+  const num = n => 'n' + n;
   for (const c of calls) {
-    if (c.type === 'bust') Voice.say('Bust. No score.');
+    if (c.type === 'bust') Voice.say('bust');
     else if (c.type === 'visit') {
-      if (c.game === 'x01' || c.game === 'countup') Voice.say(c.pts === 180 ? 'One hundred and eighty!' : c.pts ? String(c.pts) : 'No score', { big: c.pts >= 140 });
-      else if (c.game === 'cricket') { if (c.pts) Voice.say(`${c.pts} points`); }
-      else if (c.game === 'checkout') Voice.say(c.pts ? 'Checkout!' : 'No checkout');
-      else if (c.game === 'atc') Voice.say(c.pts ? `${c.pts} hit${c.pts > 1 ? 's' : ''}` : 'No score');
-      else Voice.say(c.pts > 0 ? String(c.pts) : c.pts < 0 ? `minus ${-c.pts}` : 'No score');
-    } else if (c.type === 'leg') Voice.say(`Game shot, and the leg, ${s.teams[c.team].name}!`, { big:true });
-    else if (c.type === 'set') Voice.say(`Game shot, and the set, ${s.teams[c.team].name}!`, { big:true });
-    else if (c.type === 'match') Voice.say(c.team < 0 ? "Game over. It's a draw." : s.cfg.game === 'x01' || s.cfg.game === 'cricket' ? `Game shot, and the match, ${s.teams[c.team].name}!` : `The winner is ${s.teams[c.team].name}!`, { big:true });
+      if (c.game === 'x01' || c.game === 'countup') Voice.say(c.pts ? num(c.pts) : 'noscore');
+      else if (c.game === 'cricket') { if (c.pts) Voice.say(num(c.pts), 'points'); }
+      else if (c.game === 'checkout') Voice.say(c.pts ? 'checkout' : 'nocheckout');
+      else if (c.game === 'atc') c.pts ? Voice.say(num(c.pts), c.pts > 1 ? 'hits' : 'hit') : Voice.say('noscore');
+      else if (c.pts < 0) Voice.say('minus', num(-c.pts));
+      else Voice.say(c.pts ? num(c.pts) : 'noscore');
+    } else if (c.type === 'leg' || c.type === 'set') Voice.say(c.type);
+    else if (c.type === 'match') Voice.say(c.team < 0 ? 'draw' : ['x01','cricket'].includes(s.cfg.game) ? 'match' : 'winner');
   }
   if (!s.over) {
-    const t = s.teams[s.turn], p = thrower(s);
-    if (s.cfg.game === 'x01' && t.score <= 170 && route(t.score, 3, s.cfg.out)) Voice.say(`${p.name}, you require ${t.score}`);
-    else if (s.cfg.game === 'checkout') Voice.say(`${p.name}, check out ${t.co}`);
+    const t = s.teams[s.turn];
+    if (s.cfg.game === 'x01' && t.score <= 170 && route(t.score, 3, s.cfg.out)) Voice.say('r' + t.score);
+    else if (s.cfg.game === 'checkout') Voice.say('r' + t.co);
   }
 }
 
@@ -250,8 +251,7 @@ function startGame() {
   const cfg = { game:setup.game, start:setup.start, in:setup.in, out:setup.out, cricket:setup.cricket, legs: legged ? setup.legs : 1, sets: legged ? setup.sets : 1, seed: Math.floor(Math.random() * 1e6), teams };
   db.setup = setup;
   openGame(cfg);
-  const p = thrower(game.state);
-  Voice.hush(); Voice.say(`Game on! ${p.name} to throw first.`);
+  Voice.hush(); Voice.say('gameon');
 }
 
 const avg3 = st => st.darts ? (st.pts / st.darts * 3).toFixed(1) : '–';
@@ -443,7 +443,6 @@ function settingsView() {
   const st = db.settings;
   return `<header class="bar"><button data-a="view" data-v="home">Menü</button><h2>Einstellungen</h2><span></span></header><main class="page">
     <section class="board"><h2>Caller</h2>${seg('set-caller', st.caller, [[true,'An'],[false,'Aus']])}
-      <label for="voice">Stimme</label><select id="voice"><option value="">Automatisch (britisch)</option>${Voice.voices().map(v => `<option ${v.name === st.voice ? 'selected' : ''} value="${esc(v.name)}">${esc(v.name)} (${v.lang})</option>`).join('')}</select>
       <button class="btn" data-a="test-voice">Probehören</button></section>
     <section class="board"><h2>Mikrofon</h2><label>Zuhören</label>${seg('set-mic', st.mic, [['tap','Antippen pro Aufnahme'],['cont','Durchgehend']])}<label>Ich diktiere auf</label>${seg('lang', st.lang, [['de-DE','Deutsch'],['en-GB','Englisch']])}
       <p class="hint">Summe: „sechzig“. Einzeldarts: „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“, „Bullseye“, „weiter“, „überworfen“, „zurück“.</p></section>
@@ -516,14 +515,14 @@ document.addEventListener('click', e => {
   else if (a === 'rematch') {
     saveMatch();
     const cfg = { ...game.cfg, teams:[...game.cfg.teams.slice(1), game.cfg.teams[0]], seed: game.cfg.seed + 1 };
-    openGame(cfg); Voice.say(`Game on! ${thrower(game.state).name} to throw first.`);
+    openGame(cfg); Voice.hush(); Voice.say('gameon');
   }
   else if (a === 'stat-player') { statsPlayer = v; render(); }
   else if (a === 'set-caller') { db.settings.caller = v === 'true'; applySettings(); save(); render(); }
   else if (a === 'set-ask') { db.settings.askDoubles = v === 'true'; save(); render(); }
   else if (a === 'set-mic') { db.settings.mic = v; Voice.stop(); save(); render(); }
   else if (a === 'lang') { db.settings.lang = v; applySettings(); save(); render(); }
-  else if (a === 'test-voice') { Voice.enabled = true; Voice.say('One hundred and eighty!', { big:true }); applySettings(); }
+  else if (a === 'test-voice') { Voice.enabled = true; Voice.hush(); Voice.say('n180'); applySettings(); }
   else if (a === 'export') {
     const text = JSON.stringify({ players:db.players, matches:db.matches }), box = $('#backup');
     box.value = text; box.select();
@@ -550,7 +549,6 @@ document.addEventListener('submit', e => {
   save(); render();
 });
 document.addEventListener('input', e => { if (e.target.dataset.team !== undefined) { setup.teams[+e.target.dataset.team].name = e.target.value; db.setup = setup; save(); } });
-document.addEventListener('change', e => { if (e.target.id === 'voice') { db.settings.voice = e.target.value; applySettings(); save(); } });
 document.addEventListener('keydown', e => {
   if (view !== 'game' || modal || game.state.over || isBotTurn() || inputMode() !== 'sum' || e.target.closest('input,textarea')) return;
   if (/^\d$/.test(e.key)) { if (+(pad.sum + e.key) <= 180) pad.sum = String(+(pad.sum + e.key)); render(); }

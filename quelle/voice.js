@@ -1,31 +1,51 @@
 /* Caller (Sprachausgabe) und Mikrofon */
 const Voice = (() => {
-  let speakingUntil = 0, pending = 0, voices = [];
-  const synth = window.speechSynthesis;
-  const loadVoices = () => { voices = synth ? synth.getVoices() : []; };
-  if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
+  /* Caller: vorab erzeugte Aufnahmen (CLIPS), auf jedem Gerät dieselbe Männerstimme */
+  let speakingUntil = 0, pending = 0, generation = 0, ctx = null, nextAt = 0, chain = Promise.resolve();
+  const cache = {}, sources = new Set();
   const busy = () => pending > 0 || Date.now() < speakingUntil;
-
-  function callerVoice() {
-    const en = voices.filter(v => /^en[-_]/i.test(v.lang));
-    const male = v => /\bmale\b|daniel|arthur|george|oliver|ryan|thomas|david|james/i.test(v.name) && !/female/i.test(v.name);
-    const gb = v => /GB/i.test(v.lang);
-    return en.find(v => v.name === Voice.voiceName) || en.find(v => gb(v) && male(v)) || en.find(male) || en.find(gb) || en[0];
+  function unlock() { // Browser erlauben Ton erst nach einer Berührung
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!ctx && AC) ctx = new AC();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
   }
-  function say(text, { big = false } = {}) {
-    if (!Voice.enabled || !synth) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-GB';
-    const v = callerVoice(); if (v) u.voice = v;
-    u.rate = big ? 0.82 : 1; u.pitch = big ? 0.95 : 0.8; // tiefer, klingt männlicher
-    pending++; pauseWeb();
-    let done = false;
-    const end = () => { if (done) return; done = true; pending = Math.max(0, pending - 1); speakingUntil = Date.now() + 700; if (!pending) setTimeout(resumeWeb, 500); };
-    u.onend = end; u.onerror = end;
-    setTimeout(end, 1500 + text.length * 120); // falls der Browser onend verschluckt
-    synth.speak(u);
+  ['pointerdown','keydown'].forEach(e => document.addEventListener(e, unlock, true));
+  const load = key => cache[key] || (cache[key] = ctx.decodeAudioData(Uint8Array.from(atob(CLIPS[key]), c => c.charCodeAt(0)).buffer));
+  function done(gen) {
+    if (gen !== generation) return;
+    pending = Math.max(0, pending - 1);
+    if (!pending) { speakingUntil = Date.now() + 700; setTimeout(resumeWeb, 500); }
   }
-  function hush() { if (synth) synth.cancel(); pending = 0; speakingUntil = 0; }
+  function say(...keys) {
+    if (!Voice.enabled) return;
+    unlock();
+    if (!ctx) return;
+    for (const key of keys) {
+      if (!CLIPS[key]) continue;
+      const gen = generation;
+      pending++; pauseWeb();
+      Voice.played.push(key); Voice.played.splice(0, Voice.played.length - 20);
+      chain = chain.then(async () => {
+        const buffer = await load(key);
+        if (gen !== generation) return;
+        const src = ctx.createBufferSource();
+        src.buffer = buffer; src.connect(ctx.destination);
+        const at = Math.max(ctx.currentTime, nextAt);
+        nextAt = at + buffer.duration + 0.08;
+        sources.add(src);
+        let ended = false;
+        const end = () => { if (ended) return; ended = true; sources.delete(src); done(gen); };
+        src.onended = end;
+        src.start(at);
+        setTimeout(end, (nextAt - ctx.currentTime) * 1000 + 800); // falls der Ton blockiert ist
+      }).catch(() => done(gen));
+    }
+  }
+  function hush() {
+    generation++;
+    sources.forEach(s => { try { s.stop(); } catch (e) {} }); sources.clear();
+    pending = 0; speakingUntil = 0; nextAt = 0; chain = Promise.resolve();
+  }
 
   /* Mikrofon: in Claude über "dictation", sonst über die Spracherkennung des Browsers */
   let dictation = null, rec = null, wanted = false, listening = false, echoed = false;
@@ -95,6 +115,6 @@ const Voice = (() => {
     if (dictation && dictation.active()) dictation.stop().catch(() => {});
     setState(false);
   }
-  return { enabled:true, lang:'de-DE', voiceName:'', say, hush, toggle, stop, on:handlers, ready,
-    voices: () => voices.filter(v => /^en[-_]/i.test(v.lang)), isListening: () => listening };
+  return { enabled:true, lang:'de-DE', played:[], say, hush, toggle, stop, on:handlers, ready,
+    isListening: () => listening };
 })();
