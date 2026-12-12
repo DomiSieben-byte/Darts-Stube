@@ -209,7 +209,7 @@ function home() {
   c.teams.forEach(t => t.sel = t.sel.filter(known));
   const chosen = c.doubles ? c.teams.flatMap(t => t.sel) : sel;
   const ready = c.doubles ? teamsReady() : sel.length > 0;
-  return `<header class="sign"><h1>Darts Stube</h1><p>Steeldarts seit heute</p></header>
+  return `<header class="sign"><h1>Darts Stube</h1><p>Steeldarts für Amateure</p></header>
   <main class="home">
   ${db.current ? `<div class="resume"><button class="btn big" data-a="resume">Laufendes Spiel fortsetzen</button><button class="link" data-a="discard">Verwerfen</button></div>` : ''}
   <section class="board">

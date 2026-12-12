@@ -8,15 +8,16 @@ const Voice = (() => {
 
   function callerVoice() {
     const en = voices.filter(v => /^en[-_]/i.test(v.lang));
-    return en.find(v => v.name === Voice.voiceName) || en.find(v => /GB/i.test(v.lang) && /male|daniel|arthur|george/i.test(v.name) && !/female/i.test(v.name))
-      || en.find(v => /GB/i.test(v.lang)) || en[0];
+    const male = v => /\bmale\b|daniel|arthur|george|oliver|ryan|thomas|david|james/i.test(v.name) && !/female/i.test(v.name);
+    const gb = v => /GB/i.test(v.lang);
+    return en.find(v => v.name === Voice.voiceName) || en.find(v => gb(v) && male(v)) || en.find(male) || en.find(gb) || en[0];
   }
   function say(text, { big = false } = {}) {
     if (!Voice.enabled || !synth) return;
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-GB';
     const v = callerVoice(); if (v) u.voice = v;
-    u.rate = big ? 0.82 : 1; u.pitch = big ? 1.1 : 0.9;
+    u.rate = big ? 0.82 : 1; u.pitch = big ? 0.95 : 0.8; // tiefer, klingt männlicher
     pending++; pauseWeb();
     let done = false;
     const end = () => { if (done) return; done = true; pending = Math.max(0, pending - 1); speakingUntil = Date.now() + 700; if (!pending) setTimeout(resumeWeb, 500); };
