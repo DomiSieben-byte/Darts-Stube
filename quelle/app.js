@@ -5,7 +5,7 @@ const KEY = 'zum-doppel-v1';
 const BOT_AVG = [15, 22, 30, 37, 45, 52, 60, 68, 80, 95];
 
 let db = { players:[{ id:uid(), name:'Seven' }, { id:uid(), name:'Gast' }], matches:[], current:null,
-  settings:{ caller:true, lang:'de-DE', askDoubles:true, inputMode:'sum', mic:'tap' }, setup:null };
+  settings:{ caller:true, lang:'de-DE', mic:'tap' }, setup:null };
 try { const raw = localStorage.getItem(KEY); if (raw) db = Object.assign(db, JSON.parse(raw)); } catch (e) {}
 db.settings.mic = db.settings.mic || 'tap';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
@@ -13,7 +13,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catc
 const setup = db.setup || { game:'x01', start:501, in:'straight', out:'double', legs:3, sets:1, cricket:'standard', doubles:false, sel:[] };
 if (!setup.teams) setup.teams = [{ name:'', sel:[] }, { name:'', sel:[] }];
 let activeTeam = 0;
-let view = 'home', game = null, pad = { sum:'', m:1 }, modal = null, heard = '', notice = '', botTimer = null, statsPlayer = null, wake = null;
+let view = 'home', game = null, pad = { m:1 }, modal = null, heard = '', notice = '', botTimer = null, statsPlayer = null, wake = null;
 
 const applySettings = () => { Voice.enabled = db.settings.caller; Voice.lang = db.settings.lang; };
 applySettings();
@@ -21,16 +21,11 @@ applySettings();
 /* ---------- Spielablauf ---------- */
 const members = () => game.state.teams.flatMap(t => t.members);
 const isBotTurn = () => game && !game.state.over && !!thrower(game.state).bot;
-const inputMode = () => {
-  const s = game.state, g = s.cfg.game;
-  if (!['x01','countup'].includes(g)) return 'darts';
-  return s.visit.darts.length ? 'darts' : db.settings.inputMode;
-};
 const persist = () => { db.current = { cfg:game.cfg, events:game.events, date:game.date }; save(); };
 
 function openGame(cfg, events = [], date = Date.now()) {
   game = { cfg, events, date, state: replay(cfg, events) };
-  view = 'game'; pad = { sum:'', m:1 }; modal = null;
+  view = 'game'; pad = { m:1 }; modal = null;
   if (game.state.over) modal = { type:'result' }; heard = ''; notice = '';
   persist(); lockScreen(); render(); scheduleBot();
 }
@@ -40,7 +35,7 @@ function push(ev) {
   const calls = apply(s, ev);
   game.events.push(ev);
   if (s.over) modal = { type:'result' };
-  pad = { sum:'', m:1 }; notice = '';
+  pad = { m:1 }; notice = '';
   persist(); announce(calls);
   render(); scheduleBot();
 }
@@ -80,31 +75,9 @@ function undo() {
   // Würfe des Computers mit zurücknehmen, sonst wirft er sofort wieder
   do game.events.pop(); while (game.events.length && replayBot());
   game.state = replay(game.cfg, game.events);
-  modal = null; pad = { sum:'', m:1 }; persist(); render(); scheduleBot();
+  modal = null; pad = { m:1 }; persist(); render(); scheduleBot();
 }
 function replayBot() { const s = replay(game.cfg, game.events); return !s.over && !!thrower(s).bot; }
-
-function enterSum(v) {
-  const s = game.state, t = s.teams[s.turn], c = s.cfg;
-  if (s.over || isBotTurn()) return;
-  if (!Number.isInteger(v) || v < 0 || v > 180 || !POSSIBLE.has(v)) { notice = `${v} kann man mit drei Darts nicht werfen.`; return render(); }
-  const ev = { k:'s', v };
-  if (c.game === 'x01' && c.out !== 'straight') {
-    const rest = t.score - v, finish = rest === 0 && route(t.score, 3, c.out);
-    const minDarts = finish ? finish.length : 0;
-    const onDouble = t.score <= 170 && route(t.score, 3, c.out) && rest >= 0 && rest <= 50;
-    if (finish || (db.settings.askDoubles && onDouble)) {
-      modal = { type:'finish', ev, finish:!!finish, minDarts, darts: finish ? null : 3, dbl: db.settings.askDoubles ? null : 1 };
-      return render();
-    }
-  }
-  push(ev);
-}
-function answerFinish(field, n) {
-  modal[field] = n;
-  const m = modal, needD = m.finish && m.darts === null, needB = db.settings.askDoubles && m.dbl === null;
-  if (!needD && !needB) { modal = null; push({ ...m.ev, darts: m.darts || 3, dbl: m.dbl || 0 }); } else render();
-}
 
 function enterDart(n, m) {
   if (game.state.over || isBotTurn() || modal) return;
@@ -112,6 +85,8 @@ function enterDart(n, m) {
 }
 
 /* ---------- Sprache ---------- */
+// Im Dauerbetrieb geht das Mikro beim Spielstart selbst an (der Klick erlaubt es dem Browser)
+const autoMic = () => { if (db.settings.mic === 'cont' && !Voice.isListening()) Voice.toggle(); };
 let micTimer = null;
 const armMic = () => { clearTimeout(micTimer); if (db.settings.mic === 'tap' && Voice.isListening()) micTimer = setTimeout(() => { Voice.stop(); render(); }, 15000); };
 const turnKey = () => game ? game.state.legIndex + ':' + game.state.visitNo + ':' + game.state.over : '';
@@ -126,25 +101,13 @@ Voice.on.text = text => {
 const hear = text => {
   if (view !== 'game' || !text) return;
   heard = text;
-  if (modal) {
-    if (modal.type === 'finish') {
-      if (/zurück|undo|abbrechen/i.test(text)) { modal = null; return render(); }
-      const p = parseSpeech(text, 'sum');
-      if (p && p.num >= 0 && p.num <= 3) {
-        const field = modal.finish && modal.darts === null ? 'darts' : 'dbl';
-        if (field === 'dbl' || p.num >= Math.max(1, modal.minDarts)) return answerFinish(field, p.num);
-      }
-    }
-    return render();
-  }
-  const mode = game.state.visit.darts.length || !['x01','countup'].includes(game.cfg.game) ? 'darts' : db.settings.inputMode;
-  const p = parseSpeech(text, mode);
+  if (modal) return render();
+  const p = parseSpeech(text, 'darts');
   if (p && p.cmd === 'undo') return undo();
   if (game.state.over || isBotTurn()) return render();
-  if (!p) { notice = db.settings.mic === 'tap' ? 'Nicht verstanden. Sag nur die Zahl oder tippe sie ein.' : ''; return render(); }
-  if (p.cmd === 'next') return push(mode === 'sum' ? { k:'s', v:0 } : { k:'e' });
-  if (p.cmd === 'bust') { if (mode === 'sum' && game.cfg.game === 'x01') push({ k:'s', v:0, bust:true }); return render(); }
-  if (mode === 'sum') return enterSum(p.num);
+  if (!p) { notice = db.settings.mic === 'tap' ? 'Nicht verstanden. Sag z. B. „Triple 20“ oder tippe den Dart an.' : ''; return render(); }
+  if (p.cmd === 'next') return push({ k:'e' });
+  if (p.cmd === 'bust') return render();
   const vn = game.state.visitNo, li = game.state.legIndex;
   for (const d of p.darts) { // nie über die eigene Aufnahme hinaus eintragen
     if (game.state.over || game.state.visitNo !== vn || game.state.legIndex !== li) break;
@@ -159,7 +122,8 @@ async function lockScreen() { try { wake = await navigator.wakeLock.request('scr
 document.addEventListener('visibilitychange', () => { if (!document.hidden && view === 'game') lockScreen(); });
 
 /* ---------- Ansichten ---------- */
-const micLabel = on => on ? 'Ich höre zu' : db.settings.mic === 'tap' ? 'Antippen und ansagen' : 'Mikro an';
+const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+const micLabel = on => on ? 'Ich höre zu' : db.settings.mic === 'tap' ? 'Antippen' : 'Mikro an';
 const seg = (act, current, options) => `<div class="seg">${options.map(([v, l]) => `<button data-a="${act}" data-v="${v}" aria-pressed="${String(v) === String(current)}">${l}</button>`).join('')}</div>`;
 
 const known = x => x.bot || db.players.some(p => p.id === x.id);
@@ -297,32 +261,15 @@ function hint() {
 }
 
 function keypad() {
-  const s = game.state, mode = inputMode();
-  if (isBotTurn()) return `<div class="keys botwait"><p>${esc(thrower(s).name)} wirft …</p><button class="btn wood" data-a="undo">Zurücknehmen</button></div>`;
-  const canSwitch = ['x01','countup'].includes(s.cfg.game) && !s.visit.darts.length;
-  const sw = canSwitch ? seg('mode', mode, [['sum','Summe'],['darts','Einzeldarts']]) : '';
-  if (mode === 'sum') return `<div class="keys">${sw}
-    <output class="display" aria-live="polite">${pad.sum || '&nbsp;'}</output>
-    <div class="quick">${[26,41,45,60,81,85,100,140].map(n => `<button data-a="quick" data-v="${n}">${n}</button>`).join('')}</div>
-    <div class="numpad">${[1,2,3,4,5,6,7,8,9].map(n => `<button data-a="digit" data-v="${n}">${n}</button>`).join('')}
-      <button class="alt" data-a="undo">Zurück</button><button data-a="digit" data-v="0">0</button><button class="ok" data-a="enter">${pad.sum === '' ? 'No Score' : 'OK'}</button></div>
-    </div>`;
+  const s = game.state;
+  if (isBotTurn()) return `<div class="keys botwait"><p>${esc(thrower(s).name)} wirft …</p><button class="btn wood undo" data-a="undo" aria-label="Zurücknehmen">${ARROW}</button></div>`;
   const slots = [0,1,2].map(i => `<span class="${s.visit.darts[i] ? 'full' : ''}">${s.visit.darts[i] ? dname(s.visit.darts[i]) : ''}</span>`).join('');
   const nums = s.cfg.game === 'cricket' ? [15,16,17,18,19,20] : Array.from({ length:20 }, (_, i) => i + 1);
-  return `<div class="keys">${sw}
+  return `<div class="keys">
     <div class="slots">${slots}</div>
-    ${seg('mult', pad.m, [[1,'Single'],[2,'Double'],[3,'Triple']])}
-    <div class="grid ${s.cfg.game === 'cricket' ? 'six' : ''}">${nums.map(n => `<button data-a="num" data-v="${n}">${pad.m === 2 ? 'D' : pad.m === 3 ? 'T' : ''}${n}</button>`).join('')}</div>
-    <div class="row4"><button data-a="bull" data-v="1">25</button><button data-a="bull" data-v="2">Bull</button><button data-a="num" data-v="0">Daneben</button><button class="alt" data-a="undo">Zurück</button></div>
-    <button class="ok wide" data-a="next">Aufnahme beenden</button></div>`;
-}
-
-function finishModal() {
-  const m = modal;
-  return `<div class="shade"><div class="modal board" role="dialog" aria-modal="true">
-    ${m.finish ? `<h2>Game shot!</h2><p>Mit wie vielen Darts?</p><div class="seg">${[1,2,3].map(n => `<button data-a="ans" data-f="darts" data-v="${n}" aria-pressed="${m.darts === n}" ${n < m.minDarts ? 'disabled' : ''}>${n}</button>`).join('')}</div>` : ''}
-    ${db.settings.askDoubles ? `<p>Wie viele Darts gingen aufs ${game.cfg.out === 'master' ? 'Finish' : 'Doppel'}?</p><div class="seg">${(m.finish ? [1,2,3] : [0,1,2,3]).map(n => `<button data-a="ans" data-f="dbl" data-v="${n}" aria-pressed="${m.dbl === n}">${n}</button>`).join('')}</div>` : ''}
-    <button class="link" data-a="cancel">Abbrechen</button></div></div>`;
+    <div class="mults">${[[2,'Double'],[3,'Triple']].map(([v, l]) => `<button data-a="mult" data-v="${v}" aria-pressed="${pad.m === v}">${l}</button>`).join('')}</div>
+    <div class="grid ${s.cfg.game === 'cricket' ? 'six' : ''}">${nums.map(n => `<button data-a="num" data-v="${n}">${n}</button>`).join('')}</div>
+    <div class="row4"><button data-a="bull" data-v="1">25</button><button data-a="bull" data-v="2">Bull</button><button data-a="num" data-v="0">Daneben</button><button class="alt undo" data-a="undo" aria-label="Letzten Dart zurücknehmen">${ARROW}</button></div></div>`;
 }
 
 function matchStats() {
@@ -366,13 +313,14 @@ function gameView() {
     <button class="q" data-a="game-help" aria-label="Regeln erklären">?</button>
     <button data-a="caller" aria-pressed="${db.settings.caller}">Caller ${db.settings.caller ? 'an' : 'aus'}</button></header>
   <main class="game"><div class="left">${scoreboard()}<p class="hintline">${hint()}</p></div>
-  <div class="right">${s.over ? resultPanel() : `<div class="voice"><button id="mic" class="${Voice.isListening() ? 'live' : ''}" data-a="mic" aria-pressed="${Voice.isListening()}"><i></i><span>${micLabel(Voice.isListening())}</span></button><p id="heard">${heard ? '„' + esc(heard) + '“' : ''}</p></div>
+  <div class="right">${s.over ? resultPanel() : `<div class="voice"><button id="mic" class="${Voice.isListening() ? 'live' : ''}" data-a="mic" aria-pressed="${Voice.isListening()}"><i></i><span>${micLabel(Voice.isListening())}</span></button><button class="always" data-a="always" aria-pressed="${db.settings.mic === 'cont'}">Dauerhaft ${db.settings.mic === 'cont' ? 'an' : 'aus'}</button><p id="heard">${heard ? '„' + esc(heard) + '“' : ''}</p></div>
     ${notice ? `<p class="notice" role="alert">${esc(notice)}</p>` : ''}${keypad()}`}</div></main>
-  ${modal ? (modal.type === 'result' ? resultModal() : modal.type === 'help' ? helpModal() : finishModal()) : ''}`;
+  ${modal ? (modal.type === 'result' ? resultModal() : helpModal()) : ''}`;
 }
 
 function saveMatch() {
   const s = game.state;
+  if (db.matches.some(m => m.date === game.date)) { db.current = null; return save(); }
   const winners = s.winners.length === 1 ? s.teams[s.winners[0]].members.map(m => m.id) : [];
   db.matches.push({ date:game.date, game:s.cfg.game, start:s.cfg.start, doubles:s.teams.some(t => t.members.length > 1), winners,
     players: members().filter(m => !m.bot).map(m => ({ id:m.id, s:s.stats[m.id] })), names: s.teams.map(t => t.name) });
@@ -445,8 +393,7 @@ function settingsView() {
     <section class="board"><h2>Caller</h2>${seg('set-caller', st.caller, [[true,'An'],[false,'Aus']])}
       <button class="btn" data-a="test-voice">Probehören</button></section>
     <section class="board"><h2>Mikrofon</h2><label>Zuhören</label>${seg('set-mic', st.mic, [['tap','Antippen pro Aufnahme'],['cont','Durchgehend']])}<label>Ich diktiere auf</label>${seg('lang', st.lang, [['de-DE','Deutsch'],['en-GB','Englisch']])}
-      <p class="hint">Summe: „sechzig“. Einzeldarts: „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“, „Bullseye“, „weiter“, „überworfen“, „zurück“.</p></section>
-    <section class="board"><h2>Zählen</h2><label>Nach Darts aufs Doppel fragen (für die Checkout-Quote)</label>${seg('set-ask', st.askDoubles, [[true,'Ja'],[false,'Nein']])}</section>
+      <p class="hint">Sag die Darts einzeln, z. B. „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“, „Bullseye“, „weiter“, „zurück“.</p></section>
     <section class="board"><h2>Sicherung</h2><p class="hint">Spieler und Statistiken liegen nur auf diesem Gerät. Kopiere den Text, um sie zu sichern oder auf ein anderes Gerät zu übertragen.</p>
       <textarea id="backup" rows="4" aria-label="Sicherungstext"></textarea>
       <div class="row"><button class="btn" data-a="export">Sicherung kopieren</button><button class="btn" data-a="import">Sicherung einspielen</button></div>
@@ -455,7 +402,25 @@ function settingsView() {
   </main>`;
 }
 
+/* Jede Unterseite bekommt einen Verlaufseintrag, damit "Zurück" nicht die App schließt */
+let pushed = false;
+function syncHistory() {
+  try {
+    if (view !== 'home' && !pushed) { history.pushState({ sub:1 }, ''); pushed = true; }
+    else if (view === 'home' && pushed) { pushed = false; history.back(); }
+  } catch (e) {}
+}
+window.addEventListener('popstate', () => {
+  if (view === 'home') return;
+  pushed = false;
+  if (view === 'game') {
+    if (game.state.over && db.current) saveMatch();
+    clearTimeout(botTimer); Voice.stop(); Voice.hush(); modal = null;
+  }
+  view = 'home'; window.scrollTo(0, 0); render();
+});
 function render() {
+  syncHistory();
   const y = window.scrollY;
   document.body.dataset.view = view;
   $('#app').innerHTML = view === 'game' ? gameView() : view === 'stats' ? statsView() : view === 'settings' ? settingsView() : home();
@@ -492,34 +457,31 @@ document.addEventListener('click', e => {
   else if (a === 'bot') { addThrower({ id:uid(), bot:n }); render(); }
   else if (a === 'up') { [setup.sel[n - 1], setup.sel[n]] = [setup.sel[n], setup.sel[n - 1]]; render(); }
   else if (a === 'drop') { setup.sel.splice(n, 1); render(); }
-  else if (a === 'start-game') startGame();
-  else if (a === 'resume') openGame(db.current.cfg, db.current.events, db.current.date);
+  else if (a === 'start-game') { startGame(); autoMic(); }
+  else if (a === 'resume') { openGame(db.current.cfg, db.current.events, db.current.date); autoMic(); }
   else if (a === 'discard') { if (confirmTwice(b, 'Wirklich verwerfen?')) { db.current = null; save(); render(); } }
   else if (a === 'leave') { if (game.state.over) saveMatch(); modal = null; clearTimeout(botTimer); Voice.stop(); Voice.hush(); view = 'home'; render(); }
   else if (a === 'caller') { db.settings.caller = !db.settings.caller; applySettings(); if (!db.settings.caller) Voice.hush(); save(); render(); }
   else if (a === 'mic') { notice = ''; Voice.toggle(); }
-  else if (a === 'mode') { db.settings.inputMode = v; pad.sum = ''; save(); render(); }
-  else if (a === 'digit') { const x = pad.sum + v; if (+x <= 180) pad.sum = String(+x); notice = ''; render(); }
-  else if (a === 'quick') enterSum(n);
-  else if (a === 'enter') enterSum(Number(pad.sum || 0));
-  else if (a === 'undo') { if (pad.sum) { pad.sum = pad.sum.slice(0, -1); render(); } else undo(); }
-  else if (a === 'mult') { pad.m = n; render(); }
+  else if (a === 'always') {
+    db.settings.mic = db.settings.mic === 'cont' ? 'tap' : 'cont'; clearTimeout(micTimer); notice = ''; save();
+    db.settings.mic === 'cont' ? autoMic() : Voice.stop();
+    render();
+  }
+  else if (a === 'undo') undo();
+  else if (a === 'mult') { pad.m = pad.m === n ? 1 : n; render(); }
   else if (a === 'num') enterDart(n, n ? pad.m : 1);
   else if (a === 'bull') enterDart(25, n);
-  else if (a === 'next') push({ k:'e' });
-  else if (a === 'ans') answerFinish(b.dataset.f, n);
-  else if (a === 'cancel') { modal = null; render(); }
   else if (a === 'save-match') { saveMatch(); Voice.stop(); modal = null; view = 'home'; render(); }
   else if (a === 'show-result') { modal = { type:'result' }; render(); }
   else if (a === 'all-stats') { saveMatch(); Voice.stop(); modal = null; statsPlayer = (members().find(m => !m.bot) || {}).id; view = 'stats'; window.scrollTo(0, 0); render(); }
   else if (a === 'rematch') {
     saveMatch();
     const cfg = { ...game.cfg, teams:[...game.cfg.teams.slice(1), game.cfg.teams[0]], seed: game.cfg.seed + 1 };
-    openGame(cfg); Voice.hush(); Voice.say('gameon');
+    openGame(cfg); Voice.hush(); Voice.say('gameon'); autoMic();
   }
   else if (a === 'stat-player') { statsPlayer = v; render(); }
   else if (a === 'set-caller') { db.settings.caller = v === 'true'; applySettings(); save(); render(); }
-  else if (a === 'set-ask') { db.settings.askDoubles = v === 'true'; save(); render(); }
   else if (a === 'set-mic') { db.settings.mic = v; Voice.stop(); save(); render(); }
   else if (a === 'lang') { db.settings.lang = v; applySettings(); save(); render(); }
   else if (a === 'test-voice') { Voice.enabled = true; Voice.hush(); Voice.say('n180'); applySettings(); }
@@ -549,10 +511,4 @@ document.addEventListener('submit', e => {
   save(); render();
 });
 document.addEventListener('input', e => { if (e.target.dataset.team !== undefined) { setup.teams[+e.target.dataset.team].name = e.target.value; db.setup = setup; save(); } });
-document.addEventListener('keydown', e => {
-  if (view !== 'game' || modal || game.state.over || isBotTurn() || inputMode() !== 'sum' || e.target.closest('input,textarea')) return;
-  if (/^\d$/.test(e.key)) { if (+(pad.sum + e.key) <= 180) pad.sum = String(+(pad.sum + e.key)); render(); }
-  else if (e.key === 'Enter') { e.preventDefault(); enterSum(Number(pad.sum || 0)); }
-  else if (e.key === 'Backspace') { pad.sum ? (pad.sum = pad.sum.slice(0, -1), render()) : undo(); }
-});
 render();

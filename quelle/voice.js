@@ -89,7 +89,7 @@ const Voice = (() => {
         handlers.error(e.error === 'network' ? 'Die Spracherkennung braucht Internet.' : MSG.not_granted);
       }
     };
-    r.onend = () => { if (rec === r) { rec = null; if (wanted && !busy()) setTimeout(resumeWeb, 200); } };
+    r.onend = () => { if (rec === r) { rec = null; if (wanted) setTimeout(resumeWeb, 250); } };
     return r;
   }
   function resumeWeb() {
@@ -99,6 +99,8 @@ const Voice = (() => {
   }
   function pauseWeb() { if (rec) { const r = rec; rec = null; r.abort(); } }
 
+  // Wachhund: Android beendet die Erkennung nach Stille, im Dauerbetrieb starten wir sie neu
+  setInterval(() => { if (wanted && !rec && !document.hidden) resumeWeb(); }, 2000);
   function toggle() { // muss direkt aus einem Klick kommen
     if (dictation) {
       if (dictation.active()) dictation.stop().catch(() => {});

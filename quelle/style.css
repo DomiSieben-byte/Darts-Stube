@@ -69,6 +69,12 @@ button.q,.bar button.q{flex:none;min-width:40px;width:40px;height:40px;padding:0
 .help{text-align:left;padding-left:18px;margin-bottom:12px}
 .help li{margin-top:6px}
 
+.always{border:1px solid #c9a24b88;border-radius:30px;padding:9px 12px;white-space:nowrap;font-size:.95rem}
+.always[aria-pressed=true]{background:var(--brass);color:#24150a;font-weight:800}
+.undo svg{width:30px;height:30px;margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.mults{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.keys .mults button[aria-pressed=true]{background:linear-gradient(var(--brass-hi),var(--brass));color:#24150a;text-shadow:none}
+
 /* Spiel */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .bar h2{margin:0;font:800 1.15rem var(--ui);text-align:center}
@@ -184,3 +190,5 @@ polyline{fill:none;stroke:var(--chalk);stroke-width:2}
   .game{gap:4px}
   .slate.cricket{font-size:1.1rem}
 }
+
+@media(max-width:759px){.keys .grid button,.keys .row4 button,.keys .mults button{min-height:52px}.voice{gap:6px}#mic{padding:6px 10px;font-size:.95rem}.always{padding:6px 10px}}
