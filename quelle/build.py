@@ -28,7 +28,7 @@ css = font('Alfa Slab One', 'alfa-slab-one', 400) + font('Cabin Sketch', 'cabin-
     + ''.join(font('Alegreya Sans', 'alegreya-sans', n) for n in (400, 700, 800)) \
     + f":root{{--wood:{wood};--frame:{frame}}}" + read('src/style.css')
 engine = read('src/engine.js').split("if (typeof module")[0]
-js = engine + read('clips.js') + read('src/voice.js') + read('src/app.js')
+js = engine + read('src/tourn.js').split("if (typeof module")[0] + read('clips.js') + read('src/voice.js') + read('src/app.js')
 assert '</script' not in js
 html = f'''<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">

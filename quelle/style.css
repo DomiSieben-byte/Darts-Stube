@@ -75,6 +75,27 @@ button.q,.bar button.q{flex:none;min-width:40px;width:40px;height:40px;padding:0
 .mults{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .keys .mults button[aria-pressed=true]{background:linear-gradient(var(--brass-hi),var(--brass));color:#24150a;text-shadow:none}
 
+/* Hauptmenü und Turnier */
+.menu{display:grid;gap:12px;max-width:520px;margin:0 auto}
+.menu>button{display:flex;align-items:center;gap:16px;text-align:left;padding:14px 18px;border:2px solid var(--brass);border-radius:10px;background:linear-gradient(#ffffff1c,#00000055),var(--wood);box-shadow:0 4px 0 #120904,0 8px 14px #0008}
+.menu>button:active{transform:translateY(3px);box-shadow:none}
+.menu svg,.champ svg{width:40px;height:40px;flex:none;fill:none;stroke:var(--brass-hi);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.menu b{display:block;font:400 1.5rem var(--sign);color:var(--brass-hi)}
+.menu small{color:var(--chalk);font-size:.95rem}
+.menu .resume{margin:0}
+p.go{text-align:center}
+.matches li{flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px 8px;padding:8px 0}
+.matches em{color:var(--chalk-dim);font-style:normal;font-size:.9rem}
+.matches .won{font-weight:800;color:var(--brass-hi)}
+.matches .btn,.matches strong{margin-left:auto}
+.matches .btn{padding:6px 14px}
+.board h3{margin-top:8px}
+.champ{text-align:center}
+.champ svg{width:64px;height:64px;margin:0 auto 6px}
+.versus{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center;margin-top:12px}
+.versus small{display:block;color:var(--chalk-dim)}
+.versus strong{font:700 2.6rem var(--hand)}
+
 /* Spiel */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .bar h2{margin:0;font:800 1.15rem var(--ui);text-align:center}

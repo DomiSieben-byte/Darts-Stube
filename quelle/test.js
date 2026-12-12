@@ -30,3 +30,13 @@ for (const t of ['ich hab drei Bier getrunken','komm gleich zurück','mach mal w
 assert.strictEqual(E.parseSpeech('gib mir mal zwei','darts'),null);
 assert.strictEqual(E.parseSpeech('zurück','sum').cmd,'undo'); assert.strictEqual(E.parseSpeech('60 Punkte','sum').num,60);
 console.log('Unterhaltung wird ignoriert: OK');
+const T = require('./src/tourn.js');
+for (let n = 3; n <= 16; n++) for (const f of ['league','ko']) {
+  const t = T.newTourn(f, Array.from({length:n},(_,i)=>({name:'T'+i})), {});
+  let guard = 0;
+  while (!T.champions(t).length && guard++ < 500) { let done=false; t.rounds.forEach((r,ri)=>r.forEach((m,i)=>{ if(!done && m.w===null){ T.recordResult(t,ri,i,Math.random()<.5?0:1,[1,0]); done=true; } })); }
+  const played = t.rounds.flat().filter(m=>m.b!==null).length;
+  assert.strictEqual(played, f==='ko' ? n-1 : n*(n-1)/2, f+n);
+  assert(T.champions(t).length >= 1);
+}
+console.log('Turnier OK');
