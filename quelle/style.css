@@ -136,8 +136,9 @@ div.slate.n3,div.slate.n5{grid-template-columns:repeat(3,minmax(0,1fr))}
 .slots span.full{border-style:solid;border-color:var(--brass)}
 .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 .grid.six{grid-template-columns:repeat(3,1fr)}
-.row4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.keys .row4 button{font-size:1.05rem}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.keys .row3 button{font-size:1.15rem}
+.keys button:disabled{opacity:.3;box-shadow:none}
 .botwait{text-align:center;padding:24px 0;font:700 1.5rem var(--hand);gap:16px}
 
 .shade{position:fixed;inset:0;background:#000b;display:grid;place-items:center;padding:16px;z-index:5}
@@ -191,4 +192,4 @@ polyline{fill:none;stroke:var(--chalk);stroke-width:2}
   .slate.cricket{font-size:1.1rem}
 }
 
-@media(max-width:759px){.keys .grid button,.keys .row4 button,.keys .mults button{min-height:52px}.voice{gap:6px}#mic{padding:6px 10px;font-size:.95rem}.always{padding:6px 10px}}
+@media(max-width:759px){.keys .grid button,.keys .row3 button,.keys .mults button{min-height:52px}.voice{gap:6px}#mic{padding:6px 10px;font-size:.95rem}.always{padding:6px 10px}}

@@ -2,7 +2,7 @@ const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 const CRICKET = [20,19,18,17,16,15,25];
 const GAMES = { x01:'X01', cricket:'Cricket', countup:'Count Up', shanghai:'Shanghai', atc:'Around the Clock', bobs:"Bob's 27", checkout:'Checkout-Training' };
 const val = d => d.n * d.m;
-const dname = d => !d.n ? 'Daneben' : d.n === 25 ? (d.m === 2 ? 'Bull' : '25') : (d.m === 3 ? 'T' : d.m === 2 ? 'D' : '') + d.n;
+const dname = d => !d.n ? 'Daneben' : d.n === 25 ? (d.m === 2 ? 'D25' : '25') : (d.m === 3 ? 'T' : d.m === 2 ? 'D' : '') + d.n;
 
 /* ---------- Checkout-Wege ---------- */
 const ALL = [];

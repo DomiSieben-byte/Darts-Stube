@@ -147,10 +147,10 @@ function teamEditor() {
 
 const HELP = {
   x01: ['Jeder startet mit der gewählten Punktzahl und wirft sich genau auf 0 herunter.',
-    'Double Out: Der letzte Dart muss ein Doppel sein (Bull zählt). Straight: jedes Feld. Master: Doppel oder Triple.',
+    'Double Out: Der letzte Dart muss ein Doppel sein (Double 25 zählt). Straight: jedes Feld. Master: Doppel oder Triple.',
     'Double In oder Master In: Punkte zählen erst ab dem ersten passenden Treffer.',
     'Überworfen (Bust): Wer unter 0 kommt oder nicht mehr ausmachen kann, verliert die ganze Aufnahme.'],
-  cricket: ['Es zählen nur 15 bis 20 und Bull. Drei Treffer schließen eine Zahl (Double zählt 2, Triple 3, Bull 2).',
+  cricket: ['Es zählen nur 15 bis 20 und Bull. Drei Treffer schließen eine Zahl (Double zählt 2, Triple 3, Double Bull 2).',
     'Standard: Weitere Treffer auf deine geschlossene Zahl bringen dir Punkte, solange ein Gegner sie noch offen hat. Gewonnen hat, wer alles geschlossen hat und mindestens gleich viele Punkte hat.',
     'Cut Throat: Die Punkte bekommen die Gegner, die die Zahl noch offen haben. Wenig Punkte sind gut.',
     'Ohne Punkte: Wer zuerst alles geschlossen hat, gewinnt.'],
@@ -158,7 +158,7 @@ const HELP = {
   shanghai: ['Sieben Runden. In Runde 1 zählt nur die 1, in Runde 2 nur die 2 und so weiter bis zur 7.',
     'Single, Double und Triple der Zahl in einer Aufnahme (ein „Shanghai“) gewinnt sofort.', 'Sonst gewinnt die höchste Punktzahl.'],
   atc: ['Triff der Reihe nach 1, 2, 3 bis 20 und zum Schluss Bull.', 'Jeder Ring der Zahl zählt. Wer zuerst durch ist, gewinnt.'],
-  bobs: ['Doppeltraining. Du startest mit 27 Punkten und wirfst jede Runde drei Darts auf ein Doppel: D1, D2 bis D20, dann Bull.',
+  bobs: ['Doppeltraining. Du startest mit 27 Punkten und wirfst jede Runde drei Darts auf ein Doppel: D1, D2 bis D20, dann Double 25.',
     'Jeder Treffer bringt den Wert des Doppels (D5 = 10). Triffst du gar nicht, wird der Wert einmal abgezogen.',
     'Bei 0 oder weniger bist du raus. Die meisten Punkte gewinnen.'],
   checkout: ['Finish-Training. Jede Runde gibt es eine Zahl zwischen 41 und 100, für alle dieselbe.',
@@ -254,7 +254,7 @@ function hint() {
   }
   if (c.game === 'checkout') return `Rest ${s.visit.rem}: ${way(s.visit.rem, 'double') || 'nicht mehr zu schaffen'}`;
   if (c.game === 'shanghai') return `Runde ${s.round} von ${c.rounds || 7}: Ziel ist die <b>${s.round}</b>`;
-  if (c.game === 'bobs') return `Runde ${s.round} von 21: Ziel ist <b>${s.round <= 20 ? 'D' + s.round : 'Bull'}</b>`;
+  if (c.game === 'bobs') return `Runde ${s.round} von 21: Ziel ist <b>${s.round <= 20 ? 'D' + s.round : 'D25'}</b>`;
   if (c.game === 'countup') return `Runde ${s.round} von ${c.rounds || 8}`;
   if (c.game === 'atc') return `Nächstes Ziel: <b>${t.target < 20 ? t.target + 1 : 'Bull'}</b>`;
   return '';
@@ -269,7 +269,7 @@ function keypad() {
     <div class="slots">${slots}</div>
     <div class="mults">${[[2,'Double'],[3,'Triple']].map(([v, l]) => `<button data-a="mult" data-v="${v}" aria-pressed="${pad.m === v}">${l}</button>`).join('')}</div>
     <div class="grid ${s.cfg.game === 'cricket' ? 'six' : ''}">${nums.map(n => `<button data-a="num" data-v="${n}">${n}</button>`).join('')}</div>
-    <div class="row4"><button data-a="bull" data-v="1">25</button><button data-a="bull" data-v="2">Bull</button><button data-a="num" data-v="0">Daneben</button><button class="alt undo" data-a="undo" aria-label="Letzten Dart zurücknehmen">${ARROW}</button></div></div>`;
+    <div class="row3"><button data-a="bull" ${pad.m === 3 ? 'disabled' : ''}>25</button><button data-a="num" data-v="0">Daneben</button><button class="alt undo" data-a="undo" aria-label="Letzten Dart zurücknehmen">${ARROW}</button></div></div>`;
 }
 
 function matchStats() {
@@ -364,7 +364,7 @@ function heatmap(hits) {
   const top = Object.entries(hits).sort((a, b) => b[1] - a[1]).slice(0, 5);
   return `<svg class="heat" viewBox="-120 -120 240 240" role="img" aria-label="Trefferbild">${order.map((n, i) =>
     ring(i, 16, 56, String(n)) + ring(i, 57, 68, 'T' + n) + ring(i, 69, 88, String(n)) + ring(i, 89, 100, 'D' + n) + `<text x="${P(111, i * 18).split(' ')[0]}" y="${+P(111, i * 18).split(' ')[1] + 4}">${n}</text>`).join('')}
-    <circle r="15" style="fill-opacity:${.04 + .96 * (hits['25'] || 0) / max}"/><circle r="7" style="fill-opacity:${.04 + .96 * (hits['Bull'] || 0) / max}"/></svg>
+    <circle r="15" style="fill-opacity:${.04 + .96 * (hits['25'] || 0) / max}"/><circle r="7" style="fill-opacity:${.04 + .96 * ((hits['D25'] || 0) + (hits['Bull'] || 0)) / max}"/></svg>
     <p class="hint">Am häufigsten: ${top.map(([k, n]) => `${k} (${Math.round(n / total * 100)}%)`).join(', ')}</p>`;
 }
 
@@ -393,7 +393,7 @@ function settingsView() {
     <section class="board"><h2>Caller</h2>${seg('set-caller', st.caller, [[true,'An'],[false,'Aus']])}
       <button class="btn" data-a="test-voice">Probehören</button></section>
     <section class="board"><h2>Mikrofon</h2><label>Zuhören</label>${seg('set-mic', st.mic, [['tap','Antippen pro Aufnahme'],['cont','Durchgehend']])}<label>Ich diktiere auf</label>${seg('lang', st.lang, [['de-DE','Deutsch'],['en-GB','Englisch']])}
-      <p class="hint">Sag die Darts einzeln, z. B. „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“, „Bullseye“, „weiter“, „zurück“.</p></section>
+      <p class="hint">Sag die Darts einzeln, z. B. „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“ (25), „Double Bull“ (Double 25), „weiter“, „zurück“.</p></section>
     <section class="board"><h2>Sicherung</h2><p class="hint">Spieler und Statistiken liegen nur auf diesem Gerät. Kopiere den Text, um sie zu sichern oder auf ein anderes Gerät zu übertragen.</p>
       <textarea id="backup" rows="4" aria-label="Sicherungstext"></textarea>
       <div class="row"><button class="btn" data-a="export">Sicherung kopieren</button><button class="btn" data-a="import">Sicherung einspielen</button></div>
@@ -471,7 +471,7 @@ document.addEventListener('click', e => {
   else if (a === 'undo') undo();
   else if (a === 'mult') { pad.m = pad.m === n ? 1 : n; render(); }
   else if (a === 'num') enterDart(n, n ? pad.m : 1);
-  else if (a === 'bull') enterDart(25, n);
+  else if (a === 'bull') enterDart(25, pad.m);
   else if (a === 'save-match') { saveMatch(); Voice.stop(); modal = null; view = 'home'; render(); }
   else if (a === 'show-result') { modal = { type:'result' }; render(); }
   else if (a === 'all-stats') { saveMatch(); Voice.stop(); modal = null; statsPlayer = (members().find(m => !m.bot) || {}).id; view = 'stats'; window.scrollTo(0, 0); render(); }

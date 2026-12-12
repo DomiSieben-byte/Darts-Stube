@@ -3,7 +3,7 @@ const P = (t, m='darts') => E.parseSpeech(t, m);
 const sum = t => P(t,'sum') && P(t,'sum').num;
 for (const [t,n] of [['sechzig',60],['Hundertvierzig',140],['einhundertachtzig',180],['sechsundzwanzig',26],['one hundred and forty',140],['one hundred forty one',141],['45.',45],['no score',0]]) assert.strictEqual(sum(t),n,t);
 const D = t => ((P(t)||{}).darts||[]).map(E.dname).join(' ');
-for (const [t,r] of [['Triple zwanzig, zwanzig, eins','T20 20 1'],['T20 T19 D12','T20 T19 D12'],['Doppel 16','D16'],['Bullseye','Bull'],['bull daneben','25 Daneben'],['double top',''],['dreimal 20 5 1','T20 5 1'],['Doppel-Bull','Bull']]) assert.strictEqual(D(t),r,t);
+for (const [t,r] of [['Triple zwanzig, zwanzig, eins','T20 20 1'],['T20 T19 D12','T20 T19 D12'],['Doppel 16','D16'],['Bullseye','D25'],['Bull','25'],['Double 25','D25'],['bull daneben','25 Daneben'],['double top',''],['dreimal 20 5 1','T20 5 1'],['Doppel-Bull','D25']]) assert.strictEqual(D(t),r,t);
 const show = r => r && r.map(E.dname).join(' ');
 for (const n of [170,167,100,61,40,50,32,81,121]) console.log(n, show(E.route(n)));
 assert.strictEqual(E.route(169), null);
