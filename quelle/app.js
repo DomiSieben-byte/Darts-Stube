@@ -180,6 +180,28 @@ function teamEditor() {
     <div class="row">${setup.teams.length < 4 ? '<button class="btn" data-a="team-add">Team hinzufügen</button>' : ''}${setup.teams.length > 2 ? '<button class="link" data-a="team-del">Letztes Team entfernen</button>' : ''}</div>`;
 }
 
+const HELP = {
+  x01: ['Jeder startet mit der gewählten Punktzahl und wirft sich genau auf 0 herunter.',
+    'Double Out: Der letzte Dart muss ein Doppel sein (Bull zählt). Straight: jedes Feld. Master: Doppel oder Triple.',
+    'Double In oder Master In: Punkte zählen erst ab dem ersten passenden Treffer.',
+    'Überworfen (Bust): Wer unter 0 kommt oder nicht mehr ausmachen kann, verliert die ganze Aufnahme.'],
+  cricket: ['Es zählen nur 15 bis 20 und Bull. Drei Treffer schließen eine Zahl (Double zählt 2, Triple 3, Bull 2).',
+    'Standard: Weitere Treffer auf deine geschlossene Zahl bringen dir Punkte, solange ein Gegner sie noch offen hat. Gewonnen hat, wer alles geschlossen hat und mindestens gleich viele Punkte hat.',
+    'Cut Throat: Die Punkte bekommen die Gegner, die die Zahl noch offen haben. Wenig Punkte sind gut.',
+    'Ohne Punkte: Wer zuerst alles geschlossen hat, gewinnt.'],
+  countup: ['Acht Runden lang so viele Punkte wie möglich sammeln.', 'Die höchste Summe gewinnt. Gut zum Aufwärmen und Messen.'],
+  shanghai: ['Sieben Runden. In Runde 1 zählt nur die 1, in Runde 2 nur die 2 und so weiter bis zur 7.',
+    'Single, Double und Triple der Zahl in einer Aufnahme (ein „Shanghai“) gewinnt sofort.', 'Sonst gewinnt die höchste Punktzahl.'],
+  atc: ['Triff der Reihe nach 1, 2, 3 bis 20 und zum Schluss Bull.', 'Jeder Ring der Zahl zählt. Wer zuerst durch ist, gewinnt.'],
+  bobs: ['Doppeltraining. Du startest mit 27 Punkten und wirfst jede Runde drei Darts auf ein Doppel: D1, D2 bis D20, dann Bull.',
+    'Jeder Treffer bringt den Wert des Doppels (D5 = 10). Triffst du gar nicht, wird der Wert einmal abgezogen.',
+    'Bei 0 oder weniger bist du raus. Die meisten Punkte gewinnen.'],
+  checkout: ['Finish-Training. Jede Runde gibt es eine Zahl zwischen 41 und 100, für alle dieselbe.',
+    'Du hast drei Darts, um sie mit einem Doppel auf 0 zu bringen. Jedes geschaffte Finish ist ein Punkt.', 'Nach zehn Runden gewinnt, wer die meisten hat.'],
+};
+const helpList = g => `<ul class="help">${HELP[g].map(t => `<li>${t}</li>`).join('')}</ul>`;
+let showHelp = false;
+
 function home() {
   const c = setup, g = c.game;
   const sel = c.sel.filter(known);
@@ -191,8 +213,9 @@ function home() {
   <main class="home">
   ${db.current ? `<div class="resume"><button class="btn big" data-a="resume">Laufendes Spiel fortsetzen</button><button class="link" data-a="discard">Verwerfen</button></div>` : ''}
   <section class="board">
-    <h2>Was wird gespielt?</h2>
+    <div class="headrow"><h2>Was wird gespielt?</h2><button class="q" data-a="help" aria-expanded="${showHelp}" aria-label="Erklärung zu ${GAMES[g]}">?</button></div>
     <div class="games">${Object.entries(GAMES).map(([k, l]) => `<button data-a="game" data-v="${k}" aria-pressed="${k === g}">${l}</button>`).join('')}</div>
+    ${showHelp ? `<div class="helpbox"><h3>So geht ${GAMES[g]}</h3>${helpList(g)}</div>` : ''}
     ${g === 'x01' ? `<label>Punkte</label>${seg('start', c.start, [[101,101],[301,301],[501,501],[701,701],[1001,1001]])}
       <label>Start</label>${seg('in', c.in, [['straight','Straight In'],['double','Double In'],['master','Master In']])}
       <label>Ende</label>${seg('out', c.out, [['straight','Straight Out'],['double','Double Out'],['master','Master Out']])}` : ''}
@@ -332,15 +355,20 @@ function resultModal() {
     <button class="link" data-a="undo">Letzten Wurf korrigieren</button></div></div>`;
 }
 
+function helpModal() {
+  const g = game.cfg.game;
+  return `<div class="shade"><div class="modal board wide" role="dialog" aria-modal="true"><h2>So geht ${GAMES[g]}</h2>${helpList(g)}<button class="btn big" data-a="close-help">Weiterspielen</button></div></div>`;
+}
 function gameView() {
   const s = game.state, c = s.cfg;
   return `<header class="bar"><button data-a="leave">Menü</button>
     <h2>${GAMES[c.game]}${c.game === 'x01' ? ' ' + c.start : ''}${c.legs > 1 || c.sets > 1 ? `, ${c.sets > 1 ? 'Satz ' + s.setNo + ', ' : ''}Leg ${s.legNo}` : ''}</h2>
+    <button class="q" data-a="game-help" aria-label="Regeln erklären">?</button>
     <button data-a="caller" aria-pressed="${db.settings.caller}">Caller ${db.settings.caller ? 'an' : 'aus'}</button></header>
   <main class="game"><div class="left">${scoreboard()}<p class="hintline">${hint()}</p></div>
   <div class="right">${s.over ? resultPanel() : `<div class="voice"><button id="mic" class="${Voice.isListening() ? 'live' : ''}" data-a="mic" aria-pressed="${Voice.isListening()}"><i></i><span>${micLabel(Voice.isListening())}</span></button><p id="heard">${heard ? '„' + esc(heard) + '“' : ''}</p></div>
     ${notice ? `<p class="notice" role="alert">${esc(notice)}</p>` : ''}${keypad()}`}</div></main>
-  ${modal ? (modal.type === 'result' ? resultModal() : finishModal()) : ''}`;
+  ${modal ? (modal.type === 'result' ? resultModal() : modal.type === 'help' ? helpModal() : finishModal()) : ''}`;
 }
 
 function saveMatch() {
@@ -446,6 +474,9 @@ document.addEventListener('click', e => {
   const a = b.dataset.a, v = b.dataset.v, n = Number(v);
   if (a === 'view') { view = v; window.scrollTo(0, 0); render(); }
   else if (a === 'game') { setup.game = v; render(); }
+  else if (a === 'help') { showHelp = !showHelp; render(); }
+  else if (a === 'game-help') { if (!modal) { clearTimeout(botTimer); modal = { type:'help' }; render(); } }
+  else if (a === 'close-help') { modal = null; render(); scheduleBot(); }
   else if (['start','legs','sets'].includes(a)) { setup[a] = n; render(); }
   else if (['in','out','cricket'].includes(a)) { setup[a] = v; render(); }
   else if (a === 'doubles') { setup.doubles = v === 'true'; activeTeam = 0; render(); }

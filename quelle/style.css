@@ -63,6 +63,13 @@ select{margin-bottom:10px;background:var(--slate)}
 .team .chips button{flex:1 1 40%}
 .team .free{border-style:dashed;color:var(--chalk-dim)}
 
+.headrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+button.q,.bar button.q{flex:none;min-width:40px;width:40px;height:40px;padding:0;border-radius:50%;border:2px solid var(--brass-hi);color:var(--brass-hi);font:800 1.3rem var(--ui)}
+.q[aria-expanded=true]{background:var(--brass-hi);color:#24150a}
+.helpbox{margin-top:10px;border-top:1px dashed #eeeadf55;padding-top:8px}
+.help{text-align:left;padding-left:18px;margin-bottom:12px}
+.help li{margin-top:6px}
+
 /* Spiel */
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .bar h2{margin:0;font:800 1.15rem var(--ui);text-align:center}
