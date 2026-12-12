@@ -191,7 +191,7 @@ function home() {
     ${item('data-a="area" data-v="tourn"', 'tourn', 'Turnier', running ? 'Ein Turnier läuft gerade' : db.tourn ? 'Letztes Turnier ansehen' : 'Liga oder K.O.')}
     ${item('data-a="area" data-v="train"', 'train', 'Training', 'Count Up, Doppel, Checkouts')}
     ${item('data-a="view" data-v="stats"', 'stats', 'Statistiken', 'Averages, Trefferbild, Direktvergleich')}
-    ${item('data-a="view" data-v="settings"', 'settings', 'Einstellungen', 'Caller, Jubel, Mikrofon, Sicherung')}
+    ${item('data-a="view" data-v="settings"', 'settings', 'Einstellungen', 'Caller, Mikrofon, Sicherung')}
   </main>`;
 }
 
@@ -481,8 +481,7 @@ function settingsView() {
   const st = db.settings;
   return `<header class="bar"><button data-a="view" data-v="home">Menü</button><h2>Einstellungen</h2><span></span></header><main class="page">
     <section class="board"><h2>Caller</h2>${seg('set-caller', st.caller, [[true,'An'],[false,'Aus']])}
-      <button class="btn" data-a="test-voice">Probehören</button>
-      <label>Jubel und Applaus ab 140 und beim Sieg</label>${seg('set-cheer', st.cheer, [[true,'An'],[false,'Aus']])}</section>
+      <button class="btn" data-a="test-voice">Probehören</button></section>
     <section class="board"><h2>Mikrofon</h2><label>Zuhören</label>${seg('set-mic', st.mic, [['tap','Antippen pro Aufnahme'],['cont','Durchgehend']])}<label>Ich diktiere auf</label>${seg('lang', st.lang, [['de-DE','Deutsch'],['en-GB','Englisch']])}
       <p class="hint">Sag die Darts einzeln, z. B. „Triple 20, 20, Doppel 16“. Außerdem: „daneben“, „Bull“ (25), „Double Bull“ (Double 25), „weiter“, „zurück“.</p></section>
     <section class="board"><h2>Sicherung</h2><p class="hint">Spieler und Statistiken liegen nur auf diesem Gerät. Kopiere den Text, um sie zu sichern oder auf ein anderes Gerät zu übertragen.</p>
